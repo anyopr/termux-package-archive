@@ -106,11 +106,16 @@ jobs:
       - name: Apply Termux Overrides
         run: |
           echo "==== Applying Termux Overrides ===="
-          APR_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/apr/build.sh"
-          if [ -f "$APR_BUILD" ]; then
-            sed -i '/^TERMUX_PKG_SRCURL=/ s|dlcdn\.apache\.org|archive.apache.org/dist|' "$APR_BUILD"
-            echo "APR source: $(grep '^TERMUX_PKG_SRCURL=' "$APR_BUILD")"
-          fi
+          for APR_PACKAGE in apr apr-util; do
+            APR_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/$APR_PACKAGE/build.sh"
+            if [ -f "$APR_BUILD" ]; then
+              sed -i \
+                -e '/^TERMUX_PKG_SRCURL=/ s|dlcdn\.apache\.org|archive.apache.org/dist|' \
+                -e '/^TERMUX_PKG_SRCURL=/ s|downloads\.apache\.org|archive.apache.org/dist|' \
+                "$APR_BUILD"
+              echo "$APR_PACKAGE source: $(grep '^TERMUX_PKG_SRCURL=' "$APR_BUILD")"
+            fi
+          done
 
           PKG_NAME="$CI_PKG_NAME"
           BASE_OVERRIDE="${{ github.workspace }}/termux-overrides/$PKG_NAME"
