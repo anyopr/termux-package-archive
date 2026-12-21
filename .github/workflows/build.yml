@@ -153,7 +153,7 @@ jobs:
 
       - name: Set up Ubuntu Environment
         run: |
-          apt.llvm.org's resolute packages target Ubuntu 26.04 and pull in
+          # apt.llvm.org's resolute packages target Ubuntu 26.04 and pull in
           # dependencies that are unavailable on Ubuntu 24.04 runners.
           UBUNTU_CODENAME=$(lsb_release -cs)
           sed -i "s/resolute/${UBUNTU_CODENAME}/g" scripts/setup-ubuntu.sh
