@@ -153,6 +153,10 @@ jobs:
 
       - name: Set up Ubuntu Environment
         run: |
+          apt.llvm.org's resolute packages target Ubuntu 26.04 and pull in
+          # dependencies that are unavailable on Ubuntu 24.04 runners.
+          UBUNTU_CODENAME=$(lsb_release -cs)
+          sed -i "s/resolute/${UBUNTU_CODENAME}/g" scripts/setup-ubuntu.sh
           # Ubuntu 24.04 provides python3-venv, not the python3.14-venv package
           # requested by newer Termux Packages commits.
           sed -i 's/python3\.14-venv/python3-venv/' scripts/setup-ubuntu.sh
