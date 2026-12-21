@@ -152,6 +152,15 @@ jobs:
             (cd "$VERSION_DIR" && bash "$(basename "$script")")
           done
 
+          # Dependency overrides are not covered by the top-level package name.
+          NCURSES_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/ncurses/build.sh"
+          NCURSES_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x/build.sh"
+          if [ -f "$NCURSES_BUILD" ] && grep -qE '^TERMUX_PKG_VERSION=.*6\.5' "$NCURSES_BUILD" &&
+             [ -f "$NCURSES_OVERRIDE" ]; then
+            echo "→ Running dependency override: ncurses/6.5.x/build.sh"
+            (cd "$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x" && bash build.sh)
+          fi
+
           echo "==== Finished applying overrides ===="
 
       - name: Enable zram
