@@ -106,40 +106,58 @@ jobs:
       - name: Apply Termux Overrides
         run: |
           echo "==== Applying Termux Overrides ===="
+          FOOT_BUILD="$GITHUB_WORKSPACE/termux-packages/x11-packages/foot/build.sh"
+          FOOT_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1/build.sh"
+          FOOT_OVERRIDE_APPLIED=false
+
           PKG_NAME="$CI_PKG_NAME"
           BASE_OVERRIDE="${{ github.workspace }}/termux-overrides/$PKG_NAME"
           PKG_VERSION="${{ needs.prepare.outputs.pkg_version }}"
 
           if [ ! -d "$BASE_OVERRIDE" ]; then
             echo "No overrides found for $PKG_NAME"
-            exit 0
-          fi
-
-          echo "Found overrides for $PKG_NAME in $BASE_OVERRIDE"
-          echo "Package version: $PKG_VERSION"
-
-          # 1. Exact match
-          if [ -d "$BASE_OVERRIDE/$PKG_VERSION" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/$PKG_VERSION"
-          # 2. Minor match
-          elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%.*}.x" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%.*}.x"
-          # 3. Major match
-          elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%%.*}.x" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%%.*}.x"
           else
-            echo "No matching override folder, skipping scripts"
-            exit 0
+            echo "Found overrides for $PKG_NAME in $BASE_OVERRIDE"
+            echo "Package version: $PKG_VERSION"
+
+            # 1. Exact match
+            if [ -d "$BASE_OVERRIDE/$PKG_VERSION" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/$PKG_VERSION"
+            # 2. Minor match
+            elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%.*}.x" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%.*}.x"
+            # 3. Major match
+            elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%%.*}.x" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%%.*}.x"
+            else
+              VERSION_DIR=""
+              echo "No matching override folder, skipping scripts"
+            fi
+
+            if [ -n "$VERSION_DIR" ]; then
+              echo "Using override folder: $VERSION_DIR"
+
+              # Run only .sh scripts
+              for script in "$VERSION_DIR"/*.sh; do
+                [ -f "$script" ] || continue
+                echo "→ Running override script: $(basename "$script")"
+                (cd "$VERSION_DIR" && bash "$(basename "$script")")
+                if [ "$script" = "$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1/build.sh" ]; then
+                  FOOT_OVERRIDE_APPLIED=true
+                fi
+              done
+            fi
           fi
 
-          echo "Using override folder: $VERSION_DIR"
-
-          # Run only .sh scripts
-          for script in "$VERSION_DIR"/*.sh; do
-            [ -f "$script" ] || continue
-            echo "→ Running override script: $(basename "$script")"
-            (cd "$VERSION_DIR" && bash "$(basename "$script")")
-          done
+          # Apply source overrides even when foot is a dependency of the package
+          # being built rather than the package selected by CI_PKG_NAME.
+          if [ "$FOOT_OVERRIDE_APPLIED" = false ] &&
+             [ -f "$FOOT_BUILD" ] &&
+             grep -Eq '^TERMUX_PKG_VERSION=.*1\.23\.1' "$FOOT_BUILD" &&
+             [ -f "$FOOT_OVERRIDE" ]; then
+            echo "→ Running dependency source override: foot/1.23.1/build.sh"
+            (cd "$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1" && bash build.sh)
+          fi
 
           echo "==== Finished applying overrides ===="
 
@@ -152,11 +170,7 @@ jobs:
           device_name: /dev/zram0
 
       - name: Set up Ubuntu Environment
-        run: |
-          # apt.llvm.org's resolute packages target Ubuntu 26.04 and pull in          # dependencies that are unavailable on Ubuntu 24.04 runners.          UBUNTU_CODENAME=$(lsb_release -cs)          echo "Codename: ${UBUNTU_CODENAME}"          echo "--- 置換前の該当箇所 ---"          grep -rn -e "resolute" -e "python3.14-venv" scripts/ || true
-          # リポジトリ内のすべてのスクリプトを対象に置換する          grep -rl -e "resolute" -e "python3\.14-venv" scripts/ | xargs -r sed -i \            -e "s/resolute/${UBUNTU_CODENAME}/g" \            -e 's/python3\.14-venv/python3-venv/g'
-          echo "--- 置換後の該当箇所 ---"          grep -rn -e "${UBUNTU_CODENAME}" -e "python3-venv" scripts/ || true
-          ./scripts/setup-ubuntu.sh
+        run: ./scripts/setup-ubuntu.sh
 
       - name: Set up Android SDK
         run: yes | ./scripts/setup-android-sdk.sh
@@ -246,7 +260,6 @@ jobs:
             unzip ${{ env.CI_PKG_NAME }}-${{ env.PKG_VERSION }}-${{ env.PKG_ARCH }}-bundle.zip
             dpkg -i ./*.deb
             ```
-          overwrite_files: true
           files: |
             ${{ github.workspace }}/debs/${{ env.CI_PKG_NAME }}_*.deb
             ./release-assets/*-bundle.zip
