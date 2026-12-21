@@ -152,7 +152,11 @@ jobs:
           device_name: /dev/zram0
 
       - name: Set up Ubuntu Environment
-        run: ./scripts/setup-ubuntu.sh
+        run: |
+          # Ubuntu 24.04 provides python3-venv, not the python3.14-venv package
+          # requested by newer Termux Packages commits.
+          sed -i 's/python3\.14-venv/python3-venv/' scripts/setup-ubuntu.sh
+          ./scripts/setup-ubuntu.sh
 
       - name: Set up Android SDK
         run: yes | ./scripts/setup-android-sdk.sh
