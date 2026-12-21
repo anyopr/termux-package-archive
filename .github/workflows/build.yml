@@ -120,42 +120,48 @@ jobs:
           PKG_NAME="$CI_PKG_NAME"
           BASE_OVERRIDE="${{ github.workspace }}/termux-overrides/$PKG_NAME"
           PKG_VERSION="${{ needs.prepare.outputs.pkg_version }}"
+          NCURSES_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/ncurses/build.sh"
+          NCURSES_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x/build.sh"
+          NCURSES_OVERRIDE_APPLIED=false
 
           if [ ! -d "$BASE_OVERRIDE" ]; then
             echo "No overrides found for $PKG_NAME"
-            exit 0
-          fi
-
-          echo "Found overrides for $PKG_NAME in $BASE_OVERRIDE"
-          echo "Package version: $PKG_VERSION"
-
-          # 1. Exact match
-          if [ -d "$BASE_OVERRIDE/$PKG_VERSION" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/$PKG_VERSION"
-          # 2. Minor match
-          elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%.*}.x" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%.*}.x"
-          # 3. Major match
-          elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%%.*}.x" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%%.*}.x"
           else
-            echo "No matching override folder, skipping scripts"
-            exit 0
+            echo "Found overrides for $PKG_NAME in $BASE_OVERRIDE"
+            echo "Package version: $PKG_VERSION"
+
+            # 1. Exact match
+            if [ -d "$BASE_OVERRIDE/$PKG_VERSION" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/$PKG_VERSION"
+            # 2. Minor match
+            elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%.*}.x" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%.*}.x"
+            # 3. Major match
+            elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%%.*}.x" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%%.*}.x"
+            else
+              VERSION_DIR=""
+              echo "No matching override folder, skipping scripts"
+            fi
+
+            if [ -n "$VERSION_DIR" ]; then
+              echo "Using override folder: $VERSION_DIR"
+
+              # Run only .sh scripts
+              for script in "$VERSION_DIR"/*.sh; do
+                [ -f "$script" ] || continue
+                echo "→ Running override script: $(basename "$script")"
+                (cd "$VERSION_DIR" && bash "$(basename "$script")")
+                if [ "$script" = "$NCURSES_OVERRIDE" ]; then
+                  NCURSES_OVERRIDE_APPLIED=true
+                fi
+              done
+            fi
           fi
-
-          echo "Using override folder: $VERSION_DIR"
-
-          # Run only .sh scripts
-          for script in "$VERSION_DIR"/*.sh; do
-            [ -f "$script" ] || continue
-            echo "→ Running override script: $(basename "$script")"
-            (cd "$VERSION_DIR" && bash "$(basename "$script")")
-          done
 
           # Dependency overrides are not covered by the top-level package name.
-          NCURSES_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/ncurses/build.sh"
-          NCURSES_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x/build.sh"
-          if [ -f "$NCURSES_BUILD" ] && grep -qE '^TERMUX_PKG_VERSION=.*6\.5' "$NCURSES_BUILD" &&
+          if [ "$NCURSES_OVERRIDE_APPLIED" = false ] &&
+             [ -f "$NCURSES_BUILD" ] && grep -qE '^TERMUX_PKG_VERSION=.*6\.5' "$NCURSES_BUILD" &&
              [ -f "$NCURSES_OVERRIDE" ]; then
             echo "→ Running dependency override: ncurses/6.5.x/build.sh"
             (cd "$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x" && bash build.sh)
