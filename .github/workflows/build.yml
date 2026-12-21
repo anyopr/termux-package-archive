@@ -106,40 +106,58 @@ jobs:
       - name: Apply Termux Overrides
         run: |
           echo "==== Applying Termux Overrides ===="
+          FOOT_BUILD="$GITHUB_WORKSPACE/termux-packages/x11-packages/foot/build.sh"
+          FOOT_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1/build.sh"
+          FOOT_OVERRIDE_APPLIED=false
+
           PKG_NAME="$CI_PKG_NAME"
           BASE_OVERRIDE="${{ github.workspace }}/termux-overrides/$PKG_NAME"
           PKG_VERSION="${{ needs.prepare.outputs.pkg_version }}"
 
           if [ ! -d "$BASE_OVERRIDE" ]; then
             echo "No overrides found for $PKG_NAME"
-            exit 0
-          fi
-
-          echo "Found overrides for $PKG_NAME in $BASE_OVERRIDE"
-          echo "Package version: $PKG_VERSION"
-
-          # 1. Exact match
-          if [ -d "$BASE_OVERRIDE/$PKG_VERSION" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/$PKG_VERSION"
-          # 2. Minor match
-          elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%.*}.x" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%.*}.x"
-          # 3. Major match
-          elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%%.*}.x" ]; then
-            VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%%.*}.x"
           else
-            echo "No matching override folder, skipping scripts"
-            exit 0
+            echo "Found overrides for $PKG_NAME in $BASE_OVERRIDE"
+            echo "Package version: $PKG_VERSION"
+
+            # 1. Exact match
+            if [ -d "$BASE_OVERRIDE/$PKG_VERSION" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/$PKG_VERSION"
+            # 2. Minor match
+            elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%.*}.x" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%.*}.x"
+            # 3. Major match
+            elif [ -d "$BASE_OVERRIDE/${PKG_VERSION%%.*}.x" ]; then
+              VERSION_DIR="$BASE_OVERRIDE/${PKG_VERSION%%.*}.x"
+            else
+              VERSION_DIR=""
+              echo "No matching override folder, skipping scripts"
+            fi
+
+            if [ -n "$VERSION_DIR" ]; then
+              echo "Using override folder: $VERSION_DIR"
+
+              # Run only .sh scripts
+              for script in "$VERSION_DIR"/*.sh; do
+                [ -f "$script" ] || continue
+                echo "→ Running override script: $(basename "$script")"
+                (cd "$VERSION_DIR" && bash "$(basename "$script")")
+                if [ "$script" = "$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1/build.sh" ]; then
+                  FOOT_OVERRIDE_APPLIED=true
+                fi
+              done
+            fi
           fi
 
-          echo "Using override folder: $VERSION_DIR"
-
-          # Run only .sh scripts
-          for script in "$VERSION_DIR"/*.sh; do
-            [ -f "$script" ] || continue
-            echo "→ Running override script: $(basename "$script")"
-            (cd "$VERSION_DIR" && bash "$(basename "$script")")
-          done
+          # Apply source overrides even when foot is a dependency of the package
+          # being built rather than the package selected by CI_PKG_NAME.
+          if [ "$FOOT_OVERRIDE_APPLIED" = false ] &&
+             [ -f "$FOOT_BUILD" ] &&
+             grep -Eq '^TERMUX_PKG_VERSION=.*1\.23\.1' "$FOOT_BUILD" &&
+             [ -f "$FOOT_OVERRIDE" ]; then
+            echo "→ Running dependency source override: foot/1.23.1/build.sh"
+            (cd "$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1" && bash build.sh)
+          fi
 
           echo "==== Finished applying overrides ===="
 
