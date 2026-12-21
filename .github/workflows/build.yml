@@ -120,9 +120,9 @@ jobs:
           PKG_NAME="$CI_PKG_NAME"
           BASE_OVERRIDE="${{ github.workspace }}/termux-overrides/$PKG_NAME"
           PKG_VERSION="${{ needs.prepare.outputs.pkg_version }}"
-          NCURSES_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/ncurses/build.sh"
-          NCURSES_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x/build.sh"
-          NCURSES_OVERRIDE_APPLIED=false
+          FOOT_BUILD="$GITHUB_WORKSPACE/termux-packages/x11-packages/foot/build.sh"
+          FOOT_OVERRIDE="$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1/build.sh"
+          FOOT_OVERRIDE_APPLIED=false
 
           if [ ! -d "$BASE_OVERRIDE" ]; then
             echo "No overrides found for $PKG_NAME"
@@ -152,19 +152,19 @@ jobs:
                 [ -f "$script" ] || continue
                 echo "→ Running override script: $(basename "$script")"
                 (cd "$VERSION_DIR" && bash "$(basename "$script")")
-                if [ "$script" = "$NCURSES_OVERRIDE" ]; then
-                  NCURSES_OVERRIDE_APPLIED=true
+                if [ "$script" = "$FOOT_OVERRIDE" ]; then
+                  FOOT_OVERRIDE_APPLIED=true
                 fi
               done
             fi
           fi
 
-          # Dependency overrides are not covered by the top-level package name.
-          if [ "$NCURSES_OVERRIDE_APPLIED" = false ] &&
-             [ -f "$NCURSES_BUILD" ] && grep -qE '^TERMUX_PKG_VERSION=.*6\.5' "$NCURSES_BUILD" &&
-             [ -f "$NCURSES_OVERRIDE" ]; then
-            echo "→ Running dependency override: ncurses/6.5.x/build.sh"
-            (cd "$GITHUB_WORKSPACE/termux-overrides/ncurses/6.5.x" && bash build.sh)
+          # Source overrides may be needed even when their package isn't the build target.
+          if [ "$FOOT_OVERRIDE_APPLIED" = false ] &&
+             [ -f "$FOOT_BUILD" ] && grep -qE '^TERMUX_PKG_VERSION=.*1\.23\.1' "$FOOT_BUILD" &&
+             [ -f "$FOOT_OVERRIDE" ]; then
+            echo "→ Running foot source override: foot/1.23.1/build.sh"
+            (cd "$GITHUB_WORKSPACE/termux-overrides/foot/1.23.1" && bash build.sh)
           fi
 
           echo "==== Finished applying overrides ===="

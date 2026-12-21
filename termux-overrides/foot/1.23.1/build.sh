@@ -11,3 +11,4 @@ sed -i \
   "$BUILD"
 
 grep -q 'b3fa774983abb5f95aecca4557d146091d8666bc65fb310d4d3e38327357ade9' "$BUILD"
+echo "Updated foot source checksum: $(grep '^TERMUX_PKG_SHA256=' "$BUILD")"
