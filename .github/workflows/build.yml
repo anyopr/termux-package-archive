@@ -24,6 +24,7 @@ env:
   CI_PKG_NAME: ${{ github.event.inputs.package_name }}
   CI_PKG_VERSION: ${{ github.event.inputs.target_version }}
   MANUAL_SHA: ${{ github.event.inputs.custom_commit }}
+  TERMUX_PACKAGES_SHA: 16c803044dd0e90e1b324bceff2eca870ef661d1
 
 jobs:
   prepare:
@@ -37,8 +38,8 @@ jobs:
         id: resolve_sha
         working-directory: ${{ github.workspace }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MANUAL_SHA: ${{ github.event.inputs.custom_commit }}
+          TERMUX_PACKAGES_SHA: 16c803044dd0e90e1b324bceff2eca870ef661d1
           CI_PKG_NAME: ${{ github.event.inputs.package_name }}
           CI_PKG_VERSION: ${{ github.event.inputs.target_version }}
         run: |
@@ -48,22 +49,14 @@ jobs:
             FULL_VERSION=$(curl -s "$RAW_URL" | grep -E "^TERMUX_PKG_VERSION=" | cut -d '=' -f2 | tr -d '"' | tr -d "'")
             SHA=$MANUAL_SHA
           else
-            echo "Searching for $CI_PKG_NAME version $CI_PKG_VERSION..."
-            API_URL="https://api.github.com/repos/termux/termux-packages/commits?path=packages/$CI_PKG_NAME/build.sh&per_page=100"
-            COMMITS=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API_URL" | jq -r '.[].sha')
-            SHA=""
-            for s in $COMMITS; do
-              RAW_URL="https://raw.githubusercontent.com/termux/termux-packages/$s/packages/$CI_PKG_NAME/build.sh"
-              FULL_VERSION=$(curl -s "$RAW_URL" | grep -E "^TERMUX_PKG_VERSION=" | cut -d '=' -f2 | tr -d '"' | tr -d "'")
-              if [[ $FULL_VERSION == $CI_PKG_VERSION* ]]; then
-                SHA=$s
-                break
-              fi
-            done
-            if [ -z "$SHA" ]; then
-              echo "No matching commit found for $CI_PKG_NAME version $CI_PKG_VERSION"
+            echo "Using pinned Termux Packages commit: $TERMUX_PACKAGES_SHA"
+            RAW_URL="https://raw.githubusercontent.com/termux/termux-packages/$TERMUX_PACKAGES_SHA/packages/$CI_PKG_NAME/build.sh"
+            FULL_VERSION=$(curl -fsSL "$RAW_URL" | grep -E "^TERMUX_PKG_VERSION=" | cut -d '=' -f2 | tr -d '"' | tr -d "'")
+            if [[ $FULL_VERSION != $CI_PKG_VERSION* ]]; then
+              echo "Pinned commit $TERMUX_PACKAGES_SHA does not contain $CI_PKG_NAME version $CI_PKG_VERSION (found: $FULL_VERSION)"
               exit 1
             fi
+            SHA=$TERMUX_PACKAGES_SHA
           fi
 
           # Strip epoch if present
