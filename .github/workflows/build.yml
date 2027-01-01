@@ -202,6 +202,26 @@ jobs:
           sed -i 's|exec /usr/bin/g-ir-compiler|exec /usr/local/bin/g-ir-compiler|' \
             scripts/build/setup/termux_setup_gir.sh
           hash -r
+
+          # setuptools 80+ provides distutils, but gobject-introspection imports
+          # distutils.cygwinccompiler before it imports setuptools itself.
+          # Patch the installed scanner so it activates the setuptools shim first.
+          sudo python3 - <<'PY'
+          from pathlib import Path
+
+          for utils_path in Path("/usr/local/lib").rglob("giscanner/utils.py"):
+              lines = utils_path.read_text().splitlines(keepends=True)
+              changed = False
+              for index, line in enumerate(lines):
+                  stripped = line.lstrip()
+                  if stripped.startswith("import distutils.cygwinccompiler"):
+                      indent = line[: len(line) - len(stripped)]
+                      lines[index] = indent + "import setuptools\n" + line
+                      changed = True
+              if changed:
+                  utils_path.write_text("".join(lines))
+          PY
+
           python3 -c 'import setuptools, distutils.cygwinccompiler'
           /usr/bin/python3 -c 'import setuptools, distutils.cygwinccompiler'
           /usr/local/bin/g-ir-scanner --version
