@@ -210,13 +210,18 @@ jobs:
           while IFS= read -r GISCANNER_PKG; do
             [ -n "$GISCANNER_PKG" ] || continue
             GISCANNER_DIR=$(dirname "$GISCANNER_PKG")
-            sudo cp "$GISCANNER_SO" "$GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+            GISCANNER_DEST="$GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+            if [ -e "$GISCANNER_DEST" ] && cmp -s "$GISCANNER_SO" "$GISCANNER_DEST"; then
+              echo "giscanner extension already installed: $GISCANNER_DEST"
+            else
+              sudo cp "$GISCANNER_SO" "$GISCANNER_DEST"
+              echo "Installed giscanner extension: $GISCANNER_DEST"
+            fi
             GISCANNER_PARENT=$(dirname "$GISCANNER_DIR")
             case ":$GISCANNER_PYTHONPATH:" in
               *":$GISCANNER_PARENT:"*) ;;
               *) GISCANNER_PYTHONPATH="${GISCANNER_PYTHONPATH:+$GISCANNER_PYTHONPATH:}$GISCANNER_PARENT" ;;
             esac
-            echo "Installed giscanner extension: $GISCANNER_DIR/$(basename "$GISCANNER_SO")"
           done <<< "$GISCANNER_PACKAGES"
           PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/bin/python3 -c 'import giscanner._giscanner'
           PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/local/bin/g-ir-scanner --version
@@ -289,7 +294,13 @@ jobs:
           while IFS= read -r GISCANNER_PKG; do
             [ -n "$GISCANNER_PKG" ] || continue
             GISCANNER_DIR=$(dirname "$GISCANNER_PKG")
-            sudo cp "$GISCANNER_SO" "$GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+            GISCANNER_DEST="$GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+            if [ -e "$GISCANNER_DEST" ] && cmp -s "$GISCANNER_SO" "$GISCANNER_DEST"; then
+              echo "giscanner extension already installed: $GISCANNER_DEST"
+            else
+              sudo cp "$GISCANNER_SO" "$GISCANNER_DEST"
+              echo "Installed giscanner extension: $GISCANNER_DEST"
+            fi
             GISCANNER_PARENT=$(dirname "$GISCANNER_DIR")
             case ":$GISCANNER_PYTHONPATH:" in
               *":$GISCANNER_PARENT:"*) ;;
