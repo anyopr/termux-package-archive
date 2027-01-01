@@ -176,7 +176,10 @@ jobs:
           # Ubuntu 24.04 ships an older gobject-introspection parser that cannot
           # read the <pointer> dump entries emitted by newer GLib releases.
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends meson ninja-build python3-mako
+          # Keep the pip-installed Meson as the only Meson implementation.
+          # Installing the Ubuntu Meson package alongside it mixes versions in
+          # meson-private/build.dat and makes subsequent Meson commands fail.
+          sudo apt-get install -y --no-install-recommends ninja-build python3-mako
 
           GI_DIR=$(mktemp -d)
           trap 'rm -rf "$GI_DIR"' EXIT
@@ -184,12 +187,12 @@ jobs:
             -o "$GI_DIR/gobject-introspection-1.86.0.tar.xz"
           echo "920d1a3fcedeadc32acff95c2e203b319039dd4b4a08dd1a2dfd283d19c0b9ae  $GI_DIR/gobject-introspection-1.86.0.tar.xz" | sha256sum -c -
           tar -xJf "$GI_DIR/gobject-introspection-1.86.0.tar.xz" -C "$GI_DIR"
-          meson setup "$GI_DIR/build" "$GI_DIR/gobject-introspection-1.86.0" \
+          /usr/local/bin/meson setup "$GI_DIR/build" "$GI_DIR/gobject-introspection-1.86.0" \
             --prefix=/usr/local \
             -Dpython=python3 \
             -Dbuild_introspection_data=true
-          meson compile -C "$GI_DIR/build"
-          sudo meson install -C "$GI_DIR/build"
+          /usr/local/bin/meson compile -C "$GI_DIR/build"
+          sudo /usr/local/bin/meson install -C "$GI_DIR/build"
 
           # Use the upgraded scanner and compiler for host-side GIR generation.
           sed -i 's|exec /usr/bin/g-ir-scanner|exec /usr/local/bin/g-ir-scanner|' \
