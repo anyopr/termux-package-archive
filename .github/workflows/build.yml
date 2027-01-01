@@ -166,6 +166,33 @@ jobs:
 
           ./scripts/setup-ubuntu.sh
 
+          # Termux's cross build wrapper executes /usr/bin/g-ir-scanner.
+          # Ubuntu 24.04 ships an older gobject-introspection parser that cannot
+          # read the <pointer> dump entries emitted by newer GLib releases.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build python3-mako
+
+          GI_DIR=$(mktemp -d)
+          trap 'rm -rf "$GI_DIR"' EXIT
+          curl -fsSL https://download.gnome.org/sources/gobject-introspection/1.86/gobject-introspection-1.86.0.tar.xz \
+            -o "$GI_DIR/gobject-introspection-1.86.0.tar.xz"
+          echo "920d1a3fcedeadc32acff95c2e203b319039dd4b4a08dd1a2dfd283d19c0b9ae  $GI_DIR/gobject-introspection-1.86.0.tar.xz" | sha256sum -c -
+          tar -xJf "$GI_DIR/gobject-introspection-1.86.0.tar.xz" -C "$GI_DIR"
+          meson setup "$GI_DIR/build" "$GI_DIR/gobject-introspection-1.86.0" \
+            --prefix=/usr/local \
+            -Dpython=python3 \
+            -Dbuild_introspection_data=true
+          meson compile -C "$GI_DIR/build"
+          sudo meson install -C "$GI_DIR/build"
+
+          # Use the upgraded scanner and compiler for host-side GIR generation.
+          sed -i 's|exec /usr/bin/g-ir-scanner|exec /usr/local/bin/g-ir-scanner|' \
+            scripts/build/setup/termux_setup_gir.sh
+          sed -i 's|exec /usr/bin/g-ir-compiler|exec /usr/local/bin/g-ir-compiler|' \
+            scripts/build/setup/termux_setup_gir.sh
+          hash -r
+          /usr/local/bin/g-ir-scanner --version
+
           # Ubuntu 24.04 provides Autoconf 2.71, while newer packages require 2.72+.
           # Install Autoconf 2.72 to /usr/local so it precedes /usr/bin in PATH.
           AUTOCONF_DIR=$(mktemp -d)
