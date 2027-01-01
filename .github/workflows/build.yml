@@ -181,7 +181,7 @@ jobs:
           # Keep the pip-installed Meson as the only Meson implementation.
           # Installing the Ubuntu Meson package alongside it mixes versions in
           # meson-private/build.dat and makes subsequent Meson commands fail.
-          sudo apt-get install -y --no-install-recommends ninja-build python3-mako
+          sudo apt-get install -y --no-install-recommends ninja-build python3-mako python3-dev
 
           GI_DIR=$(mktemp -d)
           trap 'rm -rf "$GI_DIR"' EXIT
@@ -191,10 +191,27 @@ jobs:
           tar -xJf "$GI_DIR/gobject-introspection-1.86.0.tar.xz" -C "$GI_DIR"
           /usr/local/bin/meson setup "$GI_DIR/build" "$GI_DIR/gobject-introspection-1.86.0" \
             --prefix=/usr/local \
-            -Dpython=python3 \
+            -Dpython=/usr/bin/python3 \
             -Dbuild_introspection_data=true
           /usr/local/bin/meson compile -C "$GI_DIR/build"
           sudo /usr/local/bin/meson install -C "$GI_DIR/build"
+
+          # Verify and repair the host Python package layout. Meson may install
+          # _giscanner in a Python-specific site-packages directory while
+          # g-ir-scanner loads giscanner from gobject-introspection's libdir.
+          GISCANNER_SO=$(find /usr/local/lib -type f -name '_giscanner*.so' -print -quit)
+          GISCANNER_PKG=$(find /usr/local/lib -type f -path '*/giscanner/sourcescanner.py' -print -quit)
+          if [ -z "$GISCANNER_SO" ] || [ -z "$GISCANNER_PKG" ]; then
+            echo "gobject-introspection installation is missing giscanner._giscanner"
+            find /usr/local/lib -path '*/giscanner/*' -maxdepth 6 -type f | sort
+            exit 1
+          fi
+          GISCANNER_DIR=$(dirname "$GISCANNER_PKG")
+          if [ ! -e "$GISCANNER_DIR/$(basename "$GISCANNER_SO")" ]; then
+            sudo cp "$GISCANNER_SO" "$GISCANNER_DIR/"
+          fi
+          echo "Installed giscanner extension: $GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+          PYTHONPATH="$GISCANNER_DIR/.." /usr/bin/python3 -c 'import giscanner._giscanner'
 
           # Use the upgraded scanner and compiler for host-side GIR generation.
           sed -i 's|exec /usr/bin/g-ir-scanner|exec /usr/local/bin/g-ir-scanner|' \
