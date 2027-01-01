@@ -145,7 +145,19 @@ jobs:
           device_name: /dev/zram0
 
       - name: Set up Ubuntu Environment
-        run: ./scripts/setup-ubuntu.sh
+        run: |
+          # Ubuntu 24.04 provides python3-venv, not python3.14-venv.
+          sed -i 's/python3\.14-venv/python3-venv/' scripts/setup-ubuntu.sh
+
+          # Match the LLVM snapshot repository to Ubuntu 24.04 (noble).
+          # Newer Termux commits may temporarily reference resolute.
+          sed -i 's|/resolute/|/noble/|g; s/llvm-toolchain-resolute-/llvm-toolchain-noble-/g' scripts/setup-ubuntu.sh
+
+          # Newer Termux setup scripts attempt to remove coreutils-from-uutils,
+          # but Ubuntu 24.04 may not provide that package.
+          sed -i 's/[[:space:]]coreutils-from-uutils$//' scripts/setup-ubuntu.sh
+
+          ./scripts/setup-ubuntu.sh
 
       - name: Set up Android SDK
         run: yes | ./scripts/setup-android-sdk.sh
@@ -235,6 +247,7 @@ jobs:
             unzip ${{ env.CI_PKG_NAME }}-${{ env.PKG_VERSION }}-${{ env.PKG_ARCH }}-bundle.zip
             dpkg -i ./*.deb
             ```
+          overwrite_files: true
           files: |
             ${{ github.workspace }}/debs/${{ env.CI_PKG_NAME }}_*.deb
             ./release-assets/*-bundle.zip
