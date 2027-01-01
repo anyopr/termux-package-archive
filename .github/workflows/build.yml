@@ -156,8 +156,8 @@ jobs:
           # Ubuntu 24.04 provides Meson 1.3.2, but gobject-introspection 1.86
           # requires Meson 1.4.0 or newer. Install it before setup-ubuntu.sh
           # configures host build dependencies.
-          python3 -m pip install --break-system-packages --prefix=/usr/local 'meson>=1.4.0,<2' ninja
-          meson --version
+          sudo python3 -m pip install --break-system-packages 'meson>=1.4.0,<2' ninja
+          /usr/local/bin/meson --version
 
           # Ubuntu 24.04 provides python3-venv, not python3.14-venv.
           sed -i 's/python3\.14-venv/python3-venv/' scripts/setup-ubuntu.sh
