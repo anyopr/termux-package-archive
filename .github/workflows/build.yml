@@ -153,9 +153,13 @@ jobs:
 
       - name: Set up Ubuntu Environment
         run: |
-          # Ubuntu 24.04 provides python3-venv, not the python3.14-venv package
-          # requested by newer Termux Packages commits.
+          # Ubuntu 24.04 provides python3-venv, not python3.14-venv.
           sed -i 's/python3\.14-venv/python3-venv/' scripts/setup-ubuntu.sh
+
+          # Match the LLVM snapshot repository to Ubuntu 24.04 (noble).
+          # Newer Termux commits may temporarily reference resolute.
+          sed -i 's|/resolute/|/noble/|g; s/llvm-toolchain-resolute-/llvm-toolchain-noble-/g' scripts/setup-ubuntu.sh
+
           ./scripts/setup-ubuntu.sh
 
       - name: Set up Android SDK
