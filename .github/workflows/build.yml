@@ -200,18 +200,27 @@ jobs:
           # _giscanner in a Python-specific site-packages directory while
           # g-ir-scanner loads giscanner from gobject-introspection's libdir.
           GISCANNER_SO=$(find /usr/local/lib -type f -name '_giscanner*.so' -print -quit)
-          GISCANNER_PKG=$(find /usr/local/lib -type f -path '*/giscanner/sourcescanner.py' -print -quit)
-          if [ -z "$GISCANNER_SO" ] || [ -z "$GISCANNER_PKG" ]; then
+          GISCANNER_PACKAGES=$(find /usr/local/lib -type f -path '*/giscanner/sourcescanner.py' -print)
+          if [ -z "$GISCANNER_SO" ] || [ -z "$GISCANNER_PACKAGES" ]; then
             echo "gobject-introspection installation is missing giscanner._giscanner"
             find /usr/local/lib -path '*/giscanner/*' -maxdepth 6 -type f | sort
             exit 1
           fi
-          GISCANNER_DIR=$(dirname "$GISCANNER_PKG")
-          if [ ! -e "$GISCANNER_DIR/$(basename "$GISCANNER_SO")" ]; then
-            sudo cp "$GISCANNER_SO" "$GISCANNER_DIR/"
-          fi
-          echo "Installed giscanner extension: $GISCANNER_DIR/$(basename "$GISCANNER_SO")"
-          PYTHONPATH="$GISCANNER_DIR/.." /usr/bin/python3 -c 'import giscanner._giscanner'
+          GISCANNER_PYTHONPATH=""
+          while IFS= read -r GISCANNER_PKG; do
+            [ -n "$GISCANNER_PKG" ] || continue
+            GISCANNER_DIR=$(dirname "$GISCANNER_PKG")
+            sudo cp "$GISCANNER_SO" "$GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+            GISCANNER_PARENT=$(dirname "$GISCANNER_DIR")
+            case ":$GISCANNER_PYTHONPATH:" in
+              *":$GISCANNER_PARENT:"*) ;;
+              *) GISCANNER_PYTHONPATH="${GISCANNER_PYTHONPATH:+$GISCANNER_PYTHONPATH:}$GISCANNER_PARENT" ;;
+            esac
+            echo "Installed giscanner extension: $GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+          done <<< "$GISCANNER_PACKAGES"
+          PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/bin/python3 -c 'import giscanner._giscanner'
+          PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/local/bin/g-ir-scanner --version
+          echo "PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
 
           # Use the upgraded scanner and compiler for host-side GIR generation.
           sed -i 's|exec /usr/bin/g-ir-scanner|exec /usr/local/bin/g-ir-scanner|' \
@@ -266,7 +275,29 @@ jobs:
 
    
       - name: Build Package
-        run: ./build-package.sh -a ${{ matrix.arch }} "$CI_PKG_NAME"
+        run: |
+          # Repair the giscanner native module again immediately before the
+          # package build, in case setup-android-sdk or Termux setup refreshed
+          # any host Python package directories.
+          GISCANNER_SO=$(find /usr/local/lib -type f -name '_giscanner*.so' -print -quit)
+          if [ -z "$GISCANNER_SO" ]; then
+            echo "gobject-introspection installation is missing giscanner._giscanner"
+            exit 1
+          fi
+          GISCANNER_PACKAGES=$(find /usr/local/lib -type f -path '*/giscanner/sourcescanner.py' -print)
+          GISCANNER_PYTHONPATH=""
+          while IFS= read -r GISCANNER_PKG; do
+            [ -n "$GISCANNER_PKG" ] || continue
+            GISCANNER_DIR=$(dirname "$GISCANNER_PKG")
+            sudo cp "$GISCANNER_SO" "$GISCANNER_DIR/$(basename "$GISCANNER_SO")"
+            GISCANNER_PARENT=$(dirname "$GISCANNER_DIR")
+            case ":$GISCANNER_PYTHONPATH:" in
+              *":$GISCANNER_PARENT:"*) ;;
+              *) GISCANNER_PYTHONPATH="${GISCANNER_PYTHONPATH:+$GISCANNER_PYTHONPATH:}$GISCANNER_PARENT" ;;
+            esac
+          done <<< "$GISCANNER_PACKAGES"
+          PYTHONPATH="$GISCANNER_PYTHONPATH${PYTHONPATH:+:$PYTHONPATH}" /usr/local/bin/g-ir-scanner --version
+          ./build-package.sh -a ${{ matrix.arch }} "$CI_PKG_NAME"
 
       - name: Archive built packages
         id: build_info
