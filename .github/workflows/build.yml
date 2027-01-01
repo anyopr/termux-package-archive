@@ -160,6 +160,10 @@ jobs:
           # Newer Termux commits may temporarily reference resolute.
           sed -i 's|/resolute/|/noble/|g; s/llvm-toolchain-resolute-/llvm-toolchain-noble-/g' scripts/setup-ubuntu.sh
 
+          # Newer Termux setup scripts attempt to remove coreutils-from-uutils,
+          # but Ubuntu 24.04 may not provide that package.
+          sed -i 's/[[:space:]]coreutils-from-uutils$//' scripts/setup-ubuntu.sh
+
           ./scripts/setup-ubuntu.sh
 
       - name: Set up Android SDK
