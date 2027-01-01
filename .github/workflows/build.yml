@@ -166,6 +166,24 @@ jobs:
 
           ./scripts/setup-ubuntu.sh
 
+          # Ubuntu 24.04 provides Autoconf 2.71, while newer packages require 2.72+.
+          # Install Autoconf 2.72 to /usr/local so it precedes /usr/bin in PATH.
+          AUTOCONF_DIR=$(mktemp -d)
+          trap 'rm -rf "$AUTOCONF_DIR"' EXIT
+          if ! curl -fsSL https://ftp.gnu.org/gnu/autoconf/autoconf-2.72.tar.xz \
+            -o "$AUTOCONF_DIR/autoconf-2.72.tar.xz"; then
+            curl -fsSL https://mirrors.kernel.org/gnu/autoconf/autoconf-2.72.tar.xz \
+              -o "$AUTOCONF_DIR/autoconf-2.72.tar.xz"
+          fi
+          tar -xJf "$AUTOCONF_DIR/autoconf-2.72.tar.xz" -C "$AUTOCONF_DIR"
+          cd "$AUTOCONF_DIR/autoconf-2.72"
+          ./configure --prefix=/usr/local
+          make -j"$(nproc)"
+          sudo make install
+          cd "$GITHUB_WORKSPACE"
+          hash -r
+          autoconf --version | head -n 1
+
       - name: Set up Android SDK
         run: yes | ./scripts/setup-android-sdk.sh
 
