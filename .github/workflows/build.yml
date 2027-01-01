@@ -156,7 +156,7 @@ jobs:
           # Ubuntu 24.04 provides Meson 1.3.2, but gobject-introspection 1.86
           # requires Meson 1.4.0 or newer. Install it before setup-ubuntu.sh
           # configures host build dependencies.
-          sudo python3 -m pip install --break-system-packages 'meson>=1.4.0,<2' ninja
+          sudo python3 -m pip install --break-system-packages 'meson>=1.4.0,<2' ninja 'setuptools<81'
           /usr/local/bin/meson --version
 
           # Ubuntu 24.04 provides python3-venv, not python3.14-venv.
@@ -200,6 +200,7 @@ jobs:
           sed -i 's|exec /usr/bin/g-ir-compiler|exec /usr/local/bin/g-ir-compiler|' \
             scripts/build/setup/termux_setup_gir.sh
           hash -r
+          python3 -c 'import distutils.cygwinccompiler'
           /usr/local/bin/g-ir-scanner --version
 
           # Ubuntu 24.04 provides Autoconf 2.71, while newer packages require 2.72+.
