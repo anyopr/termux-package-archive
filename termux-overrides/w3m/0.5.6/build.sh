@@ -12,13 +12,13 @@ sed -i 's|^TERMUX_PKG_DEPENDS=.*|TERMUX_PKG_DEPENDS="libgc, ncurses, openssl3, z
 sed -i '/termux_step_pre_configure() {/a\
 \	CFLAGS="-I$TERMUX_PREFIX/include/openssl-3 $CFLAGS"\
 \	LDFLAGS="-L$TERMUX_PREFIX/lib/openssl-3 $LDFLAGS"\
-\	PKG_CONFIG_PATH="$TERMUX_PREFIX/lib/openssl-3/pkgconfig:$PKG_CONFIG_PATH"\
+\	PKG_CONFIG_PATH="$TERMUX_PREFIX/lib/openssl-3/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"\
 \	export PKG_CONFIG_PATH' "$W3M_BUILD"
 grep -q '^TERMUX_PKG_REVISION=5$' "$W3M_BUILD"
 grep -q 'TERMUX_PKG_DEPENDS="libgc, ncurses, openssl3, zlib"' "$W3M_BUILD"
 grep -q 'CFLAGS="-I\$TERMUX_PREFIX/include/openssl-3 \$CFLAGS"' "$W3M_BUILD"
 grep -q 'LDFLAGS="-L\$TERMUX_PREFIX/lib/openssl-3 \$LDFLAGS"' "$W3M_BUILD"
-grep -q 'PKG_CONFIG_PATH="\$TERMUX_PREFIX/lib/openssl-3/pkgconfig:' "$W3M_BUILD"
+grep -q 'PKG_CONFIG_PATH="\$TERMUX_PREFIX/lib/openssl-3/pkgconfig${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}"' "$W3M_BUILD"
 
 sed -i 's/^TERMUX_PKG_REVISION=.*/TERMUX_PKG_REVISION=11/' "$OPENSSH_BUILD"
 sed -i 's|openssl\( (= [^)]*)\)\?, termux-auth|openssl (= 1:3.5.0), termux-auth|' "$OPENSSH_BUILD"
