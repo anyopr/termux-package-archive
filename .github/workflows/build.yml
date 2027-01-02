@@ -223,22 +223,25 @@ jobs:
               *) GISCANNER_PYTHONPATH="${GISCANNER_PYTHONPATH:+$GISCANNER_PYTHONPATH:}$GISCANNER_PARENT" ;;
             esac
           done <<< "$GISCANNER_PACKAGES"
-          PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/bin/python3 -c 'import giscanner._giscanner'
-          PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/local/bin/g-ir-scanner --version
+          env -u PYTHONHOME PYTHONNOUSERSITE=1 PYTHONPATH="$GISCANNER_PYTHONPATH" \
+            /usr/bin/python3 -c 'import giscanner._giscanner'
+          env -u PYTHONHOME PYTHONNOUSERSITE=1 PYTHONPATH="$GISCANNER_PYTHONPATH" \
+            /usr/bin/python3 /usr/local/bin/g-ir-scanner --version
           echo "TERMUX_GISCANNER_PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
 
-          # Termux changes PYTHONPATH during host builds, so pass the scanner's
-          # verified module path directly through its generated wrapper.
-          python3 - <<'PY'
+          # Isolate the scanner from runner-provided Python environments such as Conda.
+          /usr/bin/python3 - <<'PY'
           from pathlib import Path
 
           setup_script = Path("scripts/build/setup/termux_setup_gir.sh")
           setup_contents = setup_script.read_text()
           old_scanner = 'exec /usr/bin/g-ir-scanner'
           new_scanner = (
+              'unset PYTHONHOME\n'
+              'export PYTHONNOUSERSITE=1\n'
               'export PYTHONPATH="$TERMUX_GISCANNER_PYTHONPATH"\n'
-              '\t\t\t\texec /usr/local/bin/g-ir-scanner'
+              '\t\t\t\texec /usr/bin/python3 /usr/local/bin/g-ir-scanner'
           )
           if setup_contents.count(old_scanner) != 1:
               raise SystemExit(f"Expected one scanner wrapper in {setup_script}")
@@ -258,7 +261,7 @@ jobs:
           # setuptools 80+ provides distutils, but gobject-introspection imports
           # distutils.cygwinccompiler before it imports setuptools itself.
           # Patch the installed scanner so it activates the setuptools shim first.
-          sudo python3 - <<'PY'
+          sudo /usr/bin/python3 - <<'PY'
           from pathlib import Path
 
           for utils_path in Path("/usr/local/lib").rglob("giscanner/utils.py"):
@@ -274,9 +277,10 @@ jobs:
                   utils_path.write_text("".join(lines))
           PY
 
-          python3 -c 'import setuptools, distutils.cygwinccompiler'
-          /usr/bin/python3 -c 'import setuptools, distutils.cygwinccompiler'
-          /usr/local/bin/g-ir-scanner --version
+          env -u PYTHONHOME PYTHONNOUSERSITE=1 /usr/bin/python3 \
+            -c 'import setuptools, distutils.cygwinccompiler'
+          env -u PYTHONHOME PYTHONNOUSERSITE=1 PYTHONPATH="$GISCANNER_PYTHONPATH" \
+            /usr/bin/python3 /usr/local/bin/g-ir-scanner --version
 
           # Ubuntu 24.04 provides Autoconf 2.71, while newer packages require 2.72+.
           # Install Autoconf 2.72 to /usr/local so it precedes /usr/bin in PATH.
@@ -328,7 +332,8 @@ jobs:
               *) GISCANNER_PYTHONPATH="${GISCANNER_PYTHONPATH:+$GISCANNER_PYTHONPATH:}$GISCANNER_PARENT" ;;
             esac
           done <<< "$GISCANNER_PACKAGES"
-          PYTHONPATH="$GISCANNER_PYTHONPATH${PYTHONPATH:+:$PYTHONPATH}" /usr/local/bin/g-ir-scanner --version
+          env -u PYTHONHOME PYTHONNOUSERSITE=1 PYTHONPATH="$GISCANNER_PYTHONPATH" \
+            /usr/bin/python3 /usr/local/bin/g-ir-scanner --version
           ./build-package.sh -a ${{ matrix.arch }} "$CI_PKG_NAME"
 
       - name: Archive built packages
