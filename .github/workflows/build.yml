@@ -237,7 +237,7 @@ jobs:
           setup_contents = setup_script.read_text()
           old_scanner = 'exec /usr/bin/g-ir-scanner'
           new_scanner = (
-              'export PYTHONPATH="\\$TERMUX_GISCANNER_PYTHONPATH"\n'
+              'export PYTHONPATH="$TERMUX_GISCANNER_PYTHONPATH"\n'
               '\t\t\t\texec /usr/local/bin/g-ir-scanner'
           )
           if setup_contents.count(old_scanner) != 1:
