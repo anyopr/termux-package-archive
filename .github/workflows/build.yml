@@ -225,11 +225,32 @@ jobs:
           done <<< "$GISCANNER_PACKAGES"
           PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/bin/python3 -c 'import giscanner._giscanner'
           PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/local/bin/g-ir-scanner --version
+          echo "TERMUX_GISCANNER_PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
 
-          # Use the upgraded scanner and compiler for host-side GIR generation.
-          sed -i 's|exec /usr/bin/g-ir-scanner|exec /usr/local/bin/g-ir-scanner|' \
-            scripts/build/setup/termux_setup_gir.sh
+          # Termux changes PYTHONPATH during host builds, so pass the scanner's
+          # verified module path directly through its generated wrapper.
+          python3 - <<'PY'
+          from pathlib import Path
+
+          setup_script = Path("scripts/build/setup/termux_setup_gir.sh")
+          setup_contents = setup_script.read_text()
+          old_scanner = 'exec /usr/bin/g-ir-scanner'
+          new_scanner = (
+              'export PYTHONPATH="\\$TERMUX_GISCANNER_PYTHONPATH"\n'
+              '\t\t\t\texec /usr/local/bin/g-ir-scanner'
+          )
+          if setup_contents.count(old_scanner) != 1:
+              raise SystemExit(f"Expected one scanner wrapper in {setup_script}")
+          setup_script.write_text(setup_contents.replace(old_scanner, new_scanner, 1))
+
+          cache = Path.home() / ".termux-build/_cache/gir-cross"
+          if cache.exists():
+              import shutil
+
+              shutil.rmtree(cache)
+          PY
+
           sed -i 's|exec /usr/bin/g-ir-compiler|exec /usr/local/bin/g-ir-compiler|' \
             scripts/build/setup/termux_setup_gir.sh
           hash -r
