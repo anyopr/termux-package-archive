@@ -261,6 +261,47 @@ jobs:
               shutil.rmtree(cache)
           PY
 
+          # Ubuntu 24.04's libvala parser is older than the GIR output from
+          # gobject-introspection 1.86 and rejects the doc:format metadata node.
+          # vapigen does not need that documentation metadata, so remove it
+          # only from temporary copies of GIR files while preserving the build
+          # inputs.
+          if [ -e /usr/bin/vapigen ] && [ ! -e /usr/bin/vapigen.real ]; then
+            sudo mv /usr/bin/vapigen /usr/bin/vapigen.real
+          fi
+          cat > /tmp/vapigen-wrapper.py <<'PY'
+          import os
+          import re
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+
+          args = sys.argv[1:]
+          tmpdir = tempfile.mkdtemp(prefix="vapigen-gir-")
+          try:
+              for index, arg in enumerate(args):
+                  if arg.endswith(".gir") and os.path.isfile(arg):
+                      destination = os.path.join(tmpdir, os.path.basename(arg))
+                      with open(arg, "rb") as stream:
+                          gir = stream.read()
+                      gir = re.sub(
+                          rb"<doc:format\b[^>]*/>\s*",
+                          b"",
+                          gir,
+                          flags=re.MULTILINE,
+                      )
+                      with open(destination, "wb") as stream:
+                          stream.write(gir)
+                      args[index] = destination
+              raise SystemExit(subprocess.run(["/usr/bin/vapigen.real", *args]).returncode)
+          finally:
+              shutil.rmtree(tmpdir, ignore_errors=True)
+          PY
+          sudo install -m 0755 /tmp/vapigen-wrapper.py /usr/bin/vapigen
+          rm -f /tmp/vapigen-wrapper.py
+          /usr/bin/vapigen --version
+
           sed -i 's|exec /usr/bin/g-ir-compiler|exec /usr/local/bin/g-ir-compiler|' \
             scripts/build/setup/termux_setup_gir.sh
           hash -r
