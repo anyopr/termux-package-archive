@@ -4,6 +4,8 @@ set -e
 OPENSSH_BUILD="$GITHUB_WORKSPACE/termux-packages/packages/openssh/build.sh"
 FOOT_BUILD="$GITHUB_WORKSPACE/termux-packages/x11-packages/foot/build.sh"
 
+bash "$GITHUB_WORKSPACE/termux-overrides/xcb-proto/1.17.0/build.sh"
+
 sed -i 's/^TERMUX_PKG_REVISION=.*/TERMUX_PKG_REVISION=11/' "$OPENSSH_BUILD"
 sed -i 's|openssl\( (= [^)]*)\)\?, termux-auth|openssl (= 1:3.5.0), termux-auth|' "$OPENSSH_BUILD"
 grep -q '^TERMUX_PKG_REVISION=11$' "$OPENSSH_BUILD"
