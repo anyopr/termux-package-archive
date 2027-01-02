@@ -227,20 +227,27 @@ jobs:
             /usr/bin/python3 -c 'import giscanner._giscanner'
           env -u PYTHONHOME PYTHONNOUSERSITE=1 PYTHONPATH="$GISCANNER_PYTHONPATH" \
             /usr/bin/python3 /usr/local/bin/g-ir-scanner --version
-          echo "TERMUX_GISCANNER_PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
-          echo "PYTHONPATH=$GISCANNER_PYTHONPATH" >> "$GITHUB_ENV"
-
-          # Isolate the scanner from runner-provided Python environments such as Conda.
-          /usr/bin/python3 - <<'PY'
+          # Embed the verified host path so Termux's cross-Python environment cannot override it.
+          GISCANNER_PYTHONPATH="$GISCANNER_PYTHONPATH" /usr/bin/python3 - <<'PY'
+          import os
           from pathlib import Path
 
           setup_script = Path("scripts/build/setup/termux_setup_gir.sh")
           setup_contents = setup_script.read_text()
           old_scanner = 'exec /usr/bin/g-ir-scanner'
+          giscanner_pythonpath = os.environ["GISCANNER_PYTHONPATH"]
+          allowed_path_chars = (
+              "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+              "0123456789_./:-"
+          )
+          if not giscanner_pythonpath or any(
+              char not in allowed_path_chars for char in giscanner_pythonpath
+          ):
+              raise SystemExit("Unexpected GObject Introspection Python path")
           new_scanner = (
               'unset PYTHONHOME\n'
               'export PYTHONNOUSERSITE=1\n'
-              'export PYTHONPATH="$TERMUX_GISCANNER_PYTHONPATH"\n'
+              f'export PYTHONPATH="{giscanner_pythonpath}"\n'
               '\t\t\t\texec /usr/bin/python3 /usr/local/bin/g-ir-scanner'
           )
           if setup_contents.count(old_scanner) != 1:
